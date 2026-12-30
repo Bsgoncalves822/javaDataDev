@@ -14,13 +14,26 @@ public class ComplaintCleaner {
         return value.trim();
     }
 
-
     public static String cleanBorough(String value){
-        return ""; 
+       String borough = clean(value);
+       if(borough == null || borough.equalsIgnoreCase("Unspecified")){
+        return null;
+       }
+        return borough.toUpperCase(); 
     }
 
     public static LocalDateTime parseDate(String value){
-        return null;
+        String text = clean(value);
+        if(text == null){
+            return null;
+        }
+        
+        try{
+            return LocalDateTime.parse(text);
+        } catch (DateTimeParseException e){
+            return null;
+
+        }
 
     }
 
