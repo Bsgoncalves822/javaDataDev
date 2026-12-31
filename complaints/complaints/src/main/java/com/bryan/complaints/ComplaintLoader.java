@@ -9,10 +9,24 @@ import java.util.List;
 
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
+import org.apache.commons.csv.CSVRecord;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+
+import java.io.Reader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.commons.csv.CSVFormat;
+import org.apache.commons.csv.CSVParser;
+import org.apache.commons.csv.CSVRecord;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
 
 @Component
 public class ComplaintLoader implements CommandLineRunner{
@@ -49,12 +63,55 @@ public class ComplaintLoader implements CommandLineRunner{
 
         try(Reader reader = Files.newBufferedReader(file);
             CSVParser parser = format.parse(reader)){
-
+                for(CSVRecord line : parser){
+                    read++;
+                    Object[] row = toRow(line);
+                    if(row==null){
+                        skipped++;
+                        continue;
+                    }
+                    batch.add(row);
+                    if(batch.size() == BATCH_SIZE){
+                        jdbc.batchUpdate(INSERT_SQL, batch);
+                        batch.clear();
+                }
+            }
         }
 
+        if(!batch.isEmpty()){
+            jdbc.batchUpdate(INSERT_SQL,batch);
+        }
 
+        long seconds = (System.currentTimeMillis()-start)/1000;
+        System.out.println("Read "+ read + " rows, skipped  "+  skipped + " bad rows, took "+ seconds + "s" );
     }
     
+
+    private Object[] toRow(CSVRecord line){
+
+        String key = ComplaintCleaner.clean(line.get("unique_key"));
+        LocalDateTime created = ComplaintCleaner.parseDate(line.get("created_date"));
+        String type = ComplaintCleaner.clean(line.get("complaint_type"));
+
+        if(key == null || created == null || type == null){
+            return null;
+        }
+
+        return new Object[]{
+            Long.parseLong(key), 
+            created, 
+            ComplaintCleaner.parseDate(line.get("closed_date")), 
+            ComplaintCleaner.clean(line.get("agency")), 
+            type, 
+            ComplaintCleaner.clean(line.get("descriptor")), 
+            ComplaintCleaner.cleanBorough(line.get("borough")),
+            ComplaintCleaner.clean(line.get("incident_zip")),
+            ComplaintCleaner.clean(line.get("status"))}
+            ;
+        }
+
+    
+    }
 
 
 
